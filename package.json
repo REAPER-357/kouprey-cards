@@ -1,0 +1,26 @@
+{
+  "name": "kouprey-cards",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node tests/engine.test.mjs",
+    "android:add": "node scripts/android.mjs add",
+    "android:sync": "node scripts/android.mjs sync",
+    "android:open": "cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@fontsource/noto-sans-khmer": "^5.3.1",
+    "@tailwindcss/cli": "^4.3.5",
+    "qrcode-generator": "^2.0.4",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3"
+  }
+}
