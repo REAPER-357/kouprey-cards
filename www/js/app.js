@@ -93,7 +93,7 @@ const HELP = {
   catte: ['Six cards each. In tricks 1 to 4, beat with a higher card of the same suit, or pass a card face down.', 'After trick 4, anyone who won no trick is out.', 'Winning trick 6 wins the round. Winning all of the first four wins at once.', 'Instant wins (can be turned off): four of a kind, six of one suit, or all cards 6 and under.'],
   kabhay: ['Get rid of your 13 cards. Order: 3 up to A, then 2. Suits: spade, club, diamond, heart.', 'Play singles, pairs, triples, fours, straights, or runs of pairs. Beat with the same shape, only higher.', 'Four of a kind or three pairs in a row chop a single 2. Chopping 2s moves points (black 1, red 2).', 'Aob (two pairs in a row) and same-suit straights beating mixed straights are options in Settings.'],
   sabsam: ['Arrange 13 cards into Front (3), Middle (5) and Back (5).', 'Back must be at least as strong as Middle, Middle at least as strong as Front.', 'Compare rows with each opponent. Win more rows for 1 point, all three for 2.', 'All 13 ranks (Dragon) wins big.'],
-  pok: ['Beat the dealer. A is 1, tens and faces are 0, only the last digit counts.', 'Two cards making 8 or 9 is Pok and shows at once. Otherwise you may draw one card.', 'Matching suit or rank, and special three-card hands, multiply your points.', 'The dealer moves each round. No betting, only points.'],
+  pok: ['Beat the dealer. A is 1, tens and faces are 0, only the last digit counts.', 'Two cards making 8 or 9 is Pok and shows at once. Otherwise you may draw one card.', 'Matching suit or rank, and special three-card hands, multiply your points.', 'The dealer moves each round. Scoring is done with points.'],
   ongdo: ['Kouprey house rules. Six cards split into a Top 3 and a Bottom 3.', 'A is 1, tens and faces are 0, only the last digit counts.', 'Three of a kind beats three faces, which beats points. Bottom must not be weaker than Top.', 'One point for the best Top, one for the best Bottom, plus one for both.'],
   ongkalo: ['Stand-in practice rules, not yet checked with Cambodian players.', 'Five cards: choose 3 that add to 10, 20 or 30 (faces count 10) as your base.', 'The other 2 give your score. A last digit of 0 is the best.', 'Highest hand takes the point; a Full ten takes two.']
 };
@@ -243,7 +243,7 @@ function home() {
         <span class="tile-art"><svg><use href="#s${[3, 0, 2, 1, 3, 2, 0][i]}"/></svg></span>
         <span class="tile-text"><b>${g.name}</b>${cfg.khmer ? `<span class="km">${g.km}</span>` : ''}
         <small>${g.min}–${g.max} players${NOTE[id] ? ' · ' + NOTE[id] : ''}${st ? ` · streak ${st.streak}, best ${st.best}` : ''}</small></span></button>`; }).join('')}</div>
-    <p class="foot">Points and fun only. No money, no betting.</p></section>`;
+    <p class="foot">Have fun. Enjoy the game.</p></section>`;
 }
 let pick = 'sikhu';
 function opts(list, cur) { return list.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`).join(''); }
