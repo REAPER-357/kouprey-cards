@@ -21,6 +21,10 @@ for (const id of KK.order) {
           const all = s.hands.flat();
           assert.strictEqual(new Set(all).size, all.length, `${id}: duplicate card`);
           for (let p = 0; p < n; p++) g.view(s, p);
+          if (id === 'sikhu') {
+            const every = [...all, ...s.shown.flat(), ...s.dead, ...s.d, ...(s.table ? [s.table.card] : [])];
+            assert.strictEqual(new Set(every).size, every.length, 'sikhu: a card is in two places');
+          }
         }
         assert.strictEqual(s.over.points.length, n);
         lastWinner = s.over.winners[0] ?? lastWinner;

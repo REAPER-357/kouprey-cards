@@ -150,177 +150,75 @@ const one = (n, w, p = 1) => { const a = zeros(n); a[w] = p; return a; };
 
 /* ---- Si-Khu ---- */
 G.sikhu = {
-  name: 'Si-Khu', km: 'ស៊ីគូ', min: 2, max: 6, def: 4, opts: { cards: 5, dealerPick: false, monosuit: false },
+  name: 'Si-Khu', km: 'ស៊ីគូ', min: 2, max: 6, def: 4, opts: { cards: 5 },
   deal(n, ctx) {
     const d = deck(), size = +ctx.opts.cards || 5;
-    const dealer = (ctx.lastWinner !== null && ctx.lastWinner !== undefined) ? ctx.lastWinner % n : ctx.round % n;
-    const s = {
-      n, phase: 'open', dealer, d, hands: [], pairs: zeros(n),
-      stacks: Array(n).fill(null), anchor: dealer, flipSeat: (dealer - 1 + n) % n,
-      matcher: -1, lastPair: null, opts: { dealerPick: !!ctx.opts.dealerPick, monosuit: !!ctx.opts.monosuit }
-    };
-    for (let i = 0; i < n; i++) s.hands.push(sortR(d.splice(0, size + (i === dealer ? 1 : 0))));
-
-    // Optional instant win: dealt all cards of the same suit
-    if (s.opts.monosuit) {
-      for (let k = 0; k < n; k++) {
-        const i = (dealer + k) % n, h = s.hands[i];
-        if (h.every(c => su(c) === su(h[0]))) {
-          finish(s, one(n, i, 2), 'Instant win: all one suit!', [{ seat: i, rows: [{ label: 'All one suit', cards: h }] }]);
-          return s;
-        }
-      }
-    }
-
-    // Discard all initial pairs
+    const s = { n, phase: 'lead', dealer: ctx.round % n, d, hands: [], pairs: zeros(n), table: null, flipTo: 0, wait: 0, log: '', shown: Array.from({ length: n }, () => []), dead: [] };
+    for (let i = 0; i < n; i++) s.hands.push(sortR(d.splice(0, size + (i === s.dealer ? 1 : 0))));
     s.hands.forEach((h, i) => {
-      for (let k = 0; k < h.length - 1;) {
-        if (rk(h[k]) === rk(h[k + 1])) { h.splice(k, 2); s.pairs[i]++; }
-        else k++;
-      }
+      for (let k = 0; k < h.length - 1;) if (rk(h[k]) === rk(h[k + 1])) { s.shown[i].push(h[k], h[k + 1]); h.splice(k, 2); s.pairs[i]++; } else k++;
     });
-
-    // Dealer instant win if all dealt cards paired off
-    if (!s.hands[dealer].length) {
-      finish(s, one(n, dealer, 2), 'Dealer paired off all cards!', []);
-      return s;
-    }
-
-    // Opening card on dealer's stack
-    if (s.opts.dealerPick) {
-      s.phase = 'open';
-    } else {
-      const h = s.hands[dealer], idx = rnd(h.length);
-      const c = h.splice(idx, 1)[0];
-      s.stacks[dealer] = c;
-      s.anchor = dealer;
-      this.resolveBoard(s, false);
-    }
+    s.turn = s.dealer;
+    const out = s.hands.findIndex(h => !h.length);
+    if (out >= 0) finish(s, one(n, out, 2), 'Dealt all pairs!', []);
+    else if (s.hands[s.turn].length < 2) this.flip(s);
     return s;
   },
-
-  // Find the first seat counter-clockwise from anchor that holds rank r
-  findMatcher(s, r, includeAnchor) {
-    const start = includeAnchor ? 0 : 1;
-    for (let step = start; step < s.n; step++) {
-      const seat = (s.anchor + step) % s.n;
-      if (s.hands[seat].some(c => rk(c) === r)) return seat;
+  flip(s) {
+    if (s.table) { s.dead.push(s.table.card); s.table = null; }
+    const live = new Set(s.hands.flat().map(rk));
+    if (![...s.d, ...s.dead].some(c => live.has(rk(c)))) {
+      const best = Math.max(...s.pairs);
+      return finish(s, s.pairs.map(x => x === best ? 1 : 0), 'No more matches possible. Most pairs wins.', s.hands.map((x, i) => ({ seat: i, rows: [{ label: 'Left', cards: x }] })));
     }
-    return -1;
+    if (!s.d.length) s.d = shuffle(s.dead.splice(0));
+    s.flipTo = (s.flipTo + 1) % s.n;
+    s.table = { card: s.d.pop(), by: s.flipTo, drawn: true };
+    s.phase = 'match'; s.wait++;
   },
-
-  // Advance after a card is placed on s.stacks[s.anchor]
-  resolveBoard(s, includeAnchor) {
-    const openCard = s.stacks[s.anchor];
-    const m = this.findMatcher(s, rk(openCard), includeAnchor);
-    if (m >= 0) {
-      // If down to 1 card, mandatory match plays automatically and wins immediately
-      if (s.hands[m].length === 1) {
-        const last = s.hands[m].pop();
-        s.pairs[m]++;
-        s.lastPair = { cards: [openCard, last], by: m };
-        s.stacks[s.anchor] = null;
-        finish(s, one(s.n, m), 'Matched the final card!', s.hands.map((x, i) => ({ seat: i, rows: [{ label: 'Left', cards: x }] })));
-        return;
-      }
-      s.matcher = m;
-      s.phase = 'match';
-      return;
-    }
-
-    // Nobody can match: flip top of stock onto the next seat's stack (dealer first, then 1, 2, ...)
-    if (!s.d.length) {
-      finish(s, zeros(s.n), 'Stock empty with no match — void hand.', s.hands.map((x, i) => ({ seat: i, rows: [{ label: 'Left', cards: x }] })));
-      return;
-    }
-    s.stacks[s.anchor] = null;
-    s.flipSeat = (s.flipSeat + 1) % s.n;
-    s.anchor = s.flipSeat;
-    s.stacks[s.anchor] = s.d.pop();
-    this.resolveBoard(s, true);
-  },
-
   act(s, p, a) {
-    const h = s.hands[p];
-    if (!h || !owns(h, a.cards) || a.cards.length !== 1) return false;
+    if (a.a === '_flip' && p === -1 && s.phase === 'match') { this.flip(s); return true; }
+    const h = s.hands[p]; if (!h || !owns(h, a.cards) || a.cards.length !== 1) return false;
     const c = a.cards[0];
-
-    // Dealer picks opening card
-    if (s.phase === 'open' && p === s.dealer) {
-      take(h, [c]);
-      s.stacks[s.dealer] = c;
-      s.anchor = s.dealer;
-      this.resolveBoard(s, false);
+    if (s.phase === 'lead' && p === s.turn && h.length > 1) {
+      take(h, [c]); s.table = { card: c, by: p }; s.phase = 'match'; s.wait++; s.log = 'led'; return true;
+    }
+    if (s.phase === 'match' && s.table.by !== p && rk(c) === rk(s.table.card)) {
+      take(h, [c]); s.pairs[p]++; s.turn = p; s.flipTo = p; s.wait++; s.shown[p].push(c, s.table.card);
+      if (!h.length) { s.table = null; finish(s, one(s.n, p), 'Matched the last card!', s.hands.map((x, i) => ({ seat: i, rows: [{ label: 'Left', cards: x }] }))); return true; }
+      s.matched = { card: c, on: s.table.card, by: p };
+      if (h.length > 1) { s.phase = 'lead'; s.table = null; } else { s.table = null; this.flip(s); }
       return true;
     }
-
-    // Mandatory match by the first eligible player in counter-clockwise order
-    if (s.phase === 'match' && p === s.matcher) {
-      const openCard = s.stacks[s.anchor];
-      if (rk(c) !== rk(openCard)) return false;
-      take(h, [c]);
-      s.pairs[p]++;
-      s.lastPair = { cards: [openCard, c], by: p };
-      s.stacks[s.anchor] = null;
-      if (!h.length) {
-        finish(s, one(s.n, p), 'Matched the final card!', s.hands.map((x, i) => ({ seat: i, rows: [{ label: 'Left', cards: x }] })));
-        return true;
-      }
-      s.anchor = p;
-      s.phase = 'throw';
-      return true;
-    }
-
-    // Matcher throws a new card onto their own stack
-    if (s.phase === 'throw' && p === s.anchor) {
-      take(h, [c]);
-      s.stacks[p] = c;
-      this.resolveBoard(s, false);
-      return true;
-    }
-
     return false;
   },
-
-  auto(s, isBot, level) {
-    const active = s.phase === 'open' ? s.dealer : s.phase === 'match' ? s.matcher : s.phase === 'throw' ? s.anchor : -1;
-    if (active < 0 || !isBot(active)) return null;
-    const h = s.hands[active];
-    if (s.phase === 'match') {
-      const openCard = s.stacks[s.anchor];
-      const matchCard = h.find(c => rk(c) === rk(openCard));
-      return { ms: botDelay(level), seat: active, action: { a: 'tap', cards: [matchCard] } };
+  auto(s, isBot, level, speed) {
+    if (s.phase === 'lead') {
+      if (!isBot(s.turn)) return null;
+      const h = s.hands[s.turn];
+      return { ms: botDelay(level), seat: s.turn, action: { a: 'lead', cards: [h[rnd(h.length)]] } };
     }
-    return { ms: botDelay(level), seat: active, action: { a: 'tap', cards: [h[rnd(h.length)]] } };
+    if (s.phase !== 'match') return null;
+    const base = speed === 'relaxed' ? 7000 : speed === 'fast' ? 3000 : 4500;
+    let best = null, human = false;
+    s.hands.forEach((h, i) => {
+      if (i === s.table.by) return;
+      const c = h.find(x => rk(x) === rk(s.table.card));
+      if (c === undefined) return;
+      if (!isBot(i)) { human = true; return; }
+      const ms = ([3200, 2200, 1300][level] + rnd(1400)) * (speed === 'relaxed' ? 1.4 : speed === 'fast' ? .75 : 1);
+      if (!best || ms < best.ms) best = { ms, seat: i, action: { a: 'match', cards: [c] } };
+    });
+    if (best && (!human || best.ms < base)) return best;
+    return { ms: human ? base : 1700, seat: -1, action: { a: '_flip' } };
   },
-
   view(s, p) {
-    const active = s.phase === 'open' ? s.dealer : s.phase === 'match' ? s.matcher : s.phase === 'throw' ? s.anchor : -1;
-    const rows = [];
-    if (s.stacks[s.anchor] !== null) {
-      rows.push({ label: 'Active stack', cards: [s.stacks[s.anchor]], by: s.anchor });
-    }
-    if (s.lastPair) {
-      rows.push({ label: 'Last pair', cards: s.lastPair.cards, by: s.lastPair.by });
-    }
-    const hint = s.phase === 'over' ? ''
-      : active === p ? (s.phase === 'open' ? 'Your deal: tap a card to open on your stack.'
-        : s.phase === 'match' ? 'Your turn to match! Tap your matching rank.'
-        : 'You matched! Tap a card to throw onto your stack.')
-      : 'Waiting…';
-    return {
-      hand: s.hands[p],
-      rows,
-      select: s.phase === 'over' ? null : 'tap',
-      buttons: [],
-      hint,
-      turn: active >= 0 ? [active] : [],
-      seats: s.hands.map((h, i) => ({
-        count: h.length,
-        tag: (i === s.dealer ? 'dealer · ' : '') + s.pairs[i] + ' pairs'
-      })),
-      deck: s.d.length
-    };
+    const lead = s.phase === 'lead' && s.turn === p, rows = [];
+    if (s.table) rows.push({ label: s.table.drawn ? 'Flipped card' : 'Match this', cards: [s.table.card], by: s.table.by });
+    else if (s.matched) rows.push({ label: 'Last pair', cards: [s.matched.on, s.matched.card], by: s.matched.by });
+    return { hand: s.hands[p], rows, select: s.phase === 'over' ? null : 'tap', buttons: [],
+      hint: lead ? 'Your lead: tap any card.' : s.phase === 'match' ? 'Tap a card of the same rank, quickly!' : 'Waiting…',
+      turn: s.phase === 'lead' ? [s.turn] : [], seats: s.hands.map((h, i) => ({ count: h.length, tag: s.pairs[i] + ' pairs', shown: s.shown[i] })), dead: s.dead.slice(-12), deck: s.d.length };
   }
 };
 

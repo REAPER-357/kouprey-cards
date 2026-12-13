@@ -67,7 +67,7 @@ function pictures(root = document) {
   root.querySelectorAll('[data-emblem],[data-small]').forEach(el => {
     if (el.firstChild) return;
     const img = new Image();
-    img.alt = ''; img.src = el.hasAttribute('data-small') ? 'small-icon.png' : 'icon.png';
+    img.alt = ''; img.src = el.hasAttribute('data-small') ? 'icon.png' : 'icon.png';
     img.onerror = () => { el.innerHTML = '<svg viewBox="0 0 100 100"><use href="#emblem"/></svg>'; };
     el.appendChild(img);
   });
@@ -84,16 +84,11 @@ function card(c, extra = '', attrs = '') {
 
 /* ---------- text ---------- */
 const HELP = {
-  sikhu: [
-    '5 cards each (6 to dealer), or 6/7 in settings. Everyone lays down starting pairs first.',
-    'If the dealer pairs off all starting cards—or anyone is dealt all one suit (if enabled)—they win immediately.',
-    'Play moves counter-clockwise: the first player holding a matching rank must play it, then throw a card onto their stack.',
-    'If nobody matches, a stock card flips onto the next seat in rotation (dealer, then 1, 2, 3…). Match with your last card to win.'
-  ],
+  sikhu: ['Everyone first puts down their pairs. The dealer has one extra card.', 'The leader plays any card. Anyone holding the same rank taps it; the first one wins the lead.', 'If nobody matches, a card is flipped from the deck for everyone else to match.', 'Match with your last card to win the round.'],
   catte: ['Six cards each. In tricks 1 to 4, beat with a higher card of the same suit, or pass a card face down.', 'After trick 4, anyone who won no trick is out.', 'Winning trick 6 wins the round. Winning all of the first four wins at once.', 'Instant wins (can be turned off): four of a kind, six of one suit, or all cards 6 and under.'],
   kabhay: ['Get rid of your 13 cards. Order: 3 up to A, then 2. Suits: spade, club, diamond, heart.', 'Play singles, pairs, triples, fours, straights, or runs of pairs. Beat with the same shape, only higher.', 'Four of a kind or three pairs in a row chop a single 2. Chopping 2s moves points (black 1, red 2).', 'Aob (two pairs in a row) and same-suit straights beating mixed straights are options in Settings.'],
   sabsam: ['Arrange 13 cards into Front (3), Middle (5) and Back (5).', 'Back must be at least as strong as Middle, Middle at least as strong as Front.', 'Compare rows with each opponent. Win more rows for 1 point, all three for 2.', 'All 13 ranks (Dragon) wins big.'],
-  pok: ['Beat the dealer. A is 1, tens and faces are 0, only the last digit counts.', 'Two cards making 8 or 9 is Pok and shows at once. Otherwise you may draw one card.', 'Matching suit or rank, and special three-card hands, multiply your points.', 'The dealer moves each round. Scoring is done with points.'],
+  pok: ['Beat the dealer. A is 1, tens and faces are 0, only the last digit counts.', 'Two cards making 8 or 9 is Pok and shows at once. Otherwise you may draw one card.', 'Matching suit or rank, and special three-card hands, multiply your points.', 'The dealer moves each round. No betting, only points.'],
   ongdo: ['Kouprey house rules. Six cards split into a Top 3 and a Bottom 3.', 'A is 1, tens and faces are 0, only the last digit counts.', 'Three of a kind beats three faces, which beats points. Bottom must not be weaker than Top.', 'One point for the best Top, one for the best Bottom, plus one for both.'],
   ongkalo: ['Stand-in practice rules, not yet checked with Cambodian players.', 'Five cards: choose 3 that add to 10, 20 or 30 (faces count 10) as your base.', 'The other 2 give your score. A last digit of 0 is the best.', 'Highest hand takes the point; a Full ten takes two.']
 };
@@ -183,12 +178,15 @@ function renderTable() {
   const anim = c => { if (c < 0 || seen.has(c)) return ['', '']; seen.add(c); return ['deal', `style="animation-delay:${(delay++) * 45}ms"`]; };
   const draw = (c, cls = '', attrs = '') => { const [a, st] = anim(c); return card(c, a + ' ' + cls, st + ' ' + attrs); };
 
+  const pairsHtml = a => { let o = ''; for (let k = 0; k + 1 < a.length; k += 2) o += `<span class="pr">${card(a[k], 'tn')}${card(a[k + 1], 'tn')}</span>`; return o; };
   const seats = v.names.map((n, i) => i === v.seat ? '' : `<div class="seat ${v.turn.includes(i) ? 'turn' : ''}">
     <b>${esc(n)}</b><span class="score"><svg><use href="#i-star"/></svg>${v.scores[i]}</span>
-    <small>${v.seats[i].count} cards ${esc(v.seats[i].tag || '')}</small></div>`).join('');
+    <small>${v.seats[i].count} cards ${esc(v.seats[i].tag || '')}</small>${v.seats[i].shown?.length ? `<div class="mini">${pairsHtml(v.seats[i].shown)}</div>` : ''}</div>`).join('');
   const rowsHtml = v.rows.map(r => `<div class="pile"><small>${esc(r.label)}${r.by !== undefined ? ' · ' + esc(v.names[r.by]) : ''}</small>
     <div class="fan">${r.cards.map((c, k) => `<div class="played">${draw(c, 'sm')}${r.names ? `<small>${esc(v.names[r.names[k]])}</small>` : ''}</div>`).join('') || '<span class="empty"></span>'}</div></div>`).join('');
 
+  const deadHtml = v.dead?.length ? `<div class="pile"><small>Played, nobody matched</small><div class="fan">${v.dead.map(c => card(c, 'tn')).join('')}</div></div>` : '';
+  const mineShown = v.seats[v.seat].shown?.length ? `<div class="mini mypairs"><small>Your pairs</small>${pairsHtml(v.seats[v.seat].shown)}</div>` : '';
   let handCards = v.hand, mid = '', buttons = [];
   if (v.select === 'arrange') {
     const key = v.id + ':' + v.round;
@@ -202,11 +200,11 @@ function renderTable() {
 
   app.innerHTML = `<section class="table">
     <div class="seats">${seats}</div>
-    <div class="felt">${v.deck !== undefined ? `<small class="deckn">Deck ${v.deck}</small>` : ''}${rowsHtml}${mid}</div>
+    <div class="felt">${v.deck !== undefined ? `<small class="deckn">Deck ${v.deck}</small>` : ''}${rowsHtml}${deadHtml}${mid}</div>
     <div class="me ${v.turn.includes(v.seat) ? 'turn' : ''}">
       <p class="hint">${esc(v.hint || '')}</p>
       <div class="actions">${buttons.map(b => `<button class="btn ${b.primary ? 'primary' : ''}" data-a="${b.a}" ${b.off ? 'disabled' : ''}>${b.label}</button>`).join('')}</div>
-      <div class="hand">${handCards.map(c => draw(c, sel.includes(c) ? 'sel' : '', `data-c="${c}"`)).join('')}</div>
+      ${mineShown}<div class="hand">${handCards.map(c => draw(c, sel.includes(c) ? 'sel' : '', `data-c="${c}"`)).join('')}</div>
       <p class="mine"><b>${esc(v.names[v.seat])}</b> <svg><use href="#i-star"/></svg>${v.scores[v.seat]} / ${v.target}</p>
     </div>
     ${v.over ? overlay(v) : ''}
@@ -243,7 +241,7 @@ function home() {
         <span class="tile-art"><svg><use href="#s${[3, 0, 2, 1, 3, 2, 0][i]}"/></svg></span>
         <span class="tile-text"><b>${g.name}</b>${cfg.khmer ? `<span class="km">${g.km}</span>` : ''}
         <small>${g.min}–${g.max} players${NOTE[id] ? ' · ' + NOTE[id] : ''}${st ? ` · streak ${st.streak}, best ${st.best}` : ''}</small></span></button>`; }).join('')}</div>
-    <p class="foot">Have fun. Enjoy the game.</p></section>`;
+    <p class="foot">Points and fun only. No money, no betting.</p></section>`;
 }
 let pick = 'sikhu';
 function opts(list, cur) { return list.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`).join(''); }
@@ -251,11 +249,7 @@ const field = (label, html) => `<label class="field"><span>${label}</span>${html
 const toggle = (label, key, on) => field(label, `<input type="checkbox" data-k="${key}" ${on ? 'checked' : ''}>`);
 function ruleFields(id) {
   const r = { ...KK.G[id].opts, ...(cfg.rules[id] || {}) };
-  if (id === 'sikhu') return [
-    field('Deal size', `<select data-rule="cards">${opts([[5, '5 / 6 (dealer)'], [6, '6 / 7 (dealer)']], r.cards)}</select>`),
-    field('Dealer picks opening card', `<input type="checkbox" data-rule="dealerPick" ${r.dealerPick ? 'checked' : ''}>`),
-    field('All-same-suit instant win', `<input type="checkbox" data-rule="monosuit" ${r.monosuit ? 'checked' : ''}>`)
-  ].join('');
+  if (id === 'sikhu') return field('Cards each (dealer +1)', `<select data-rule="cards">${opts([[5, '5'], [6, '6'], [7, '7']], r.cards)}</select>`);
   const t = { catte: [['instant', 'Instant wins']], kabhay: [['aob', 'Aob (two pairs in a row)'], ['flush', 'Same-suit straight beats mixed']] }[id] || [];
   return t.map(([k, l]) => field(l, `<input type="checkbox" data-rule="${k}" ${r[k] ? 'checked' : ''}>`)).join('');
 }
@@ -268,6 +262,7 @@ function setup() {
     ${field('Players', `<select data-k="players">${opts(Array.from({ length: g.max - g.min + 1 }, (_, i) => [i + g.min, i + g.min]), n)}</select>`)}
     ${field('Computer players', `<select data-k="level">${opts([[0, 'Easy'], [1, 'Medium'], [2, 'Hard']], cfg.level)}</select>`)}
     ${field('First to', `<select data-k="target">${opts([[5, '5 points'], [10, '10 points'], [20, '20 points']], cfg.target)}</select>`)}
+    ${pick === 'sikhu' ? field('Matching speed', `<select data-k="speed">${opts([['relaxed', 'Relaxed'], ['normal', 'Normal'], ['fast', 'Fast']], cfg.speed)}</select>`) : ''}
     ${ruleFields(pick)}
     <button class="btn primary wide" data-start>Play solo</button>
     ${Host ? '<button class="btn wide" data-host><svg><use href="#i-wifi"/></svg> Host a Wi-Fi game</button>' : '<p class="hint">To host a Wi-Fi game, use the Android app. Others can join it from any browser.</p>'}

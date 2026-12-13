@@ -114,3 +114,9 @@ textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); bo
 @keyframes shine { 55%, 100% { transform: translateX(100%); } }
 .calm *, .calm *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+
+.card.tn { width: 24px; height: 34px; border-radius: 5px; box-shadow: 0 1px 3px rgb(0 0 0 / .4); } .card.tn b { font-size: 11px; left: 2px; top: 1px; } .card.tn .pip, .card.tn .center { display: none; }
+.card.tn::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .8; }
+.mini { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 4px; }
+.mini .pr { display: inline-flex; } .mini .pr .card + .card { margin-left: -9px; }
+.mypairs { align-items: center; padding-top: 8px; } .mypairs small { width: 100%; text-align: center; }
